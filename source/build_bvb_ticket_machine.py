@@ -11,7 +11,9 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import trimesh
 from trimesh.visual.texture import TextureVisuals
 from trimesh.visual.material import PBRMaterial
-from shapely.geometry import Polygon, box as polybox
+from shapely.geometry import Polygon, Point, box as polybox
+from shapely import constrained_delaunay_triangles
+from shapely.ops import unary_union
 from shapely.ops import triangulate
 
 ROOT=Path(__file__).resolve().parent
@@ -80,6 +82,16 @@ face_img,face_mr,face_norm=make_coat('face_aluminium',(220,219,201),size=(1536,2
 ped_img,ped_mr,ped_norm=make_coat('pedestal_brushed_steel',(148,151,145),variation=12,patina=1.4,seed=13,brushed=True,bottom_dirt=True)
 darkmetal_img,dm_mr,dm_norm=make_coat('dark_machined_metal',(83,91,88),variation=4,patina=.4,seed=22,brushed=True)
 
+# Irregular roof coating loss, regenerated rather than using source photography.
+rd=ImageDraw.Draw(roof_img,'RGBA');rw,rh=roof_img.size
+for i in range(34):
+    xx=int(RNG.uniform(20,rw-20)); yy=int(RNG.uniform(15,rh*.32)) if i<22 else int(RNG.uniform(15,rh-15))
+    radius=float(RNG.uniform(5,32)); pts=[]
+    for j in range(12):
+        a=j*math.tau/12; rr=radius*RNG.uniform(.35,1.4);pts.append((xx+rr*math.cos(a),yy+rr*.52*math.sin(a)))
+    rd.polygon(pts,fill=(117,158,151,int(RNG.integers(75,165))))
+save(roof_img,'green_weathered_top_basecolor.png')
+
 # Label artwork is painted onto the faceplate texture itself, not floated above it.
 FW,FH=face_img.size
 fdraw=ImageDraw.Draw(face_img,'RGBA')
@@ -88,8 +100,8 @@ def fh(z):return int((TOP-z)/H*FH)
 def label(text,x,z,size,color=(62,83,71,190),bold=False,spacing=0):
     f=ImageFont.truetype(BOLD if bold else FONT_S,size)
     fdraw.text((fw(x),fh(z)),text,font=f,fill=color,spacing=spacing,stroke_width=0)
-label('Billette',-.274,1.491,39,(72,89,77,182))
-label('Tickets',-.274,1.452,37,(71,91,81,181))
+label('Billette',-.274,1.477,39,(72,89,77,182))
+label('Tickets',-.274,1.441,37,(71,91,81,181))
 # light ghosting from old circular contactless decal
 cx,cy=fw(-.012),fh(.872)
 fdraw.ellipse((cx-57,cy-47,cx+57,cy+66),fill=(160,175,173,25))
@@ -105,6 +117,19 @@ for i in range(40):
     length=int(RNG.uniform(18,200))
     fdraw.line((x,y,x+int(RNG.integers(-5,5)),y+length),fill=(88,81,70,int(RNG.uniform(3,13))),width=int(RNG.choice([1,2,3])))
 save(face_img,'face_aluminium_basecolor.png')
+
+# Flat printed marks in cabinet material and brushed plinth service seam.
+green_side_img=green_img.copy(); ped_side_img=ped_img.copy()
+gd=ImageDraw.Draw(green_img,'RGBA'); gw,gh=green_img.size
+def gp(x,z):return (int((x+W/2)/W*gw),int((TOP-z)/H*gh))
+gd.rounded_rectangle([gp(-.318,.562),gp(-.266,.541)],radius=2,fill=(25,61,48,240))
+gd.text(gp(-.314,.561),'BVB',font=ImageFont.truetype(BOLD,13),fill=(230,234,223,255))
+gd.rectangle([gp(.264,.564),gp(.313,.545)],fill=(208,218,208,220))
+save(green_img,'green_powdercoat_basecolor.png')
+pd=ImageDraw.Draw(ped_img,'RGBA');pw0,ph0=ped_img.size
+pd.line((int(pw0*.09),int(ph0*.79),int(pw0*.91),int(ph0*.79)),fill=(45,50,47,85),width=3)
+pd.ellipse((pw0//2-4,int(ph0*.15)-4,pw0//2+4,int(ph0*.15)+4),fill=(75,80,77,150))
+save(ped_img,'pedestal_brushed_steel_basecolor.png')
 
 # Custom machine screen with worn LCD, reflections and screen burn-in
 SW,SH=1024,768
@@ -183,11 +208,14 @@ def pbr(name, base=(220,220,210), metallic=.0, rough=.6, maps=None, alpha=False)
     mat_cache[name]=material
     return material
 GREEN=pbr('Green_powder_coated_steel',maps=(green_img,green_mr,green_norm))
+GREEN_SIDE=pbr('Green_powder_coated_steel_unmarked',maps=(green_side_img,green_mr,green_norm))
 ROOF=pbr('Top_flaking_paint',maps=(roof_img,roof_mr,roof_norm))
 FACE=pbr('Weathered_brushed_aluminium_face',maps=(face_img,face_mr,face_norm))
 PED=pbr('Brushed_stainless_pedestal',maps=(ped_img,ped_mr,ped_norm))
+PED_SIDE=pbr('Brushed_stainless_unmarked',maps=(ped_side_img,ped_mr,ped_norm))
+SCREEN_BLANK=pbr('Screen_blank_satin_steel',(158,162,154),.63,.56)
 DARK=pbr('Dark_bead_blasted_aluminium',maps=(darkmetal_img,dm_mr,dm_norm))
-LCD=pbr('LCD_glass',maps=(screenimg,Image.new('RGB',(2,2),(255,45,200)),Image.new('RGB',(2,2),(128,128,255))))
+LCD=pbr('LCD_glass',maps=(screenimg,Image.new('RGB',(2,2),(255,95,20)),Image.new('RGB',(2,2),(128,128,255))))
 MAP=pbr('Basel_network_information_poster',maps=(m,Image.new('RGB',(2,2),(255,220,0)),Image.new('RGB',(2,2),(128,128,255))))
 MATTE=pbr('Black_urethane_seals',(26,32,31),0,.92)
 SCREEN_FRAME=pbr('Dark_lcd_frame',(66,73,74),.34,.54)
@@ -326,100 +354,134 @@ def ring_disc(name,x,y,z,r_outer,r_inner,depth,material,n=40):
       strip(j,i,2*n+i,2*n+j)
     return mesh_with_material(v,f,uv,material,name)
 
-# CHASSIS: reference suggests steel cabinet with very small bend radius and deeper side faces
-rounded_shell('C01_outer_green_powdercoated_cabinet',W,D,Z0,TOP,.015,GREEN)
-box_obj('C02_top_green_weathered_sheet',(0,0,TOP+.0013),(W-.02,D-.02,.0025),ROOF)
-# rolled cabinet seams on left/right and service door at rear
-poly_plate('C00_open_green_front_shell', [(-W/2+.013,Z0+.003),(W/2-.013,Z0+.003),(W/2-.013,TOP-.003),(-W/2+.013,TOP-.003)], [[(-.234,1.060),(.184,1.060),(.184,1.356),(-.234,1.356)],[(-.204,.674),(.156,.674),(.156,.745),(-.204,.745)]],YFRONT+.001,.009,GREEN)
-box_obj('C03_top_lip_front',(0,YFRONT-.004,TOP-.022),(W-.017,.008,.006),GREEN)
-box_obj('C04_lower_housing_joint',(0,YFRONT-.0025,Z0+.082),(W-.025,.0015,.0015),DARK)
-box_obj('C05_rear_service_seam',(W/2-.035,D/2+.003,(TOP+Z0)/2),(.002,.002,H-.041),DARK)
-# narrower steel plinth with panel joints
-rounded_shell('B01_stainless_foundation_plinth',.602,.352,0,BASE_H,.004,PED,cy=.012)
-box_obj('B02_front_service_join',(0,-.1654,.216),(.53,.001,.0014),GUNMETAL)
-box_obj('B03_front_toe_panel',(0,-.1652,.038),(.56,.001,.062),PED)
-box_obj('B04_plinth_top_hem',(0,-.1655,BASE_H-.019),(.58,.001,.0014),BRIGHT)
-box_obj('B05_plinth_foot_base',(0,.012,.014),(.61,.37,.012),PED)
-for dx in [-.259,.259]:
- for dz in [.400,.255]:disc('B06_small_front_screw_%s_%s'%(int(dx*1000),int(dz*1000)),dx,-.176,dz,.004,.002,BRIGHT,16)
+# V3: a single exterior front plane partitioned by materials, not layered plates.
+# All front regions are mutually exclusive and exactly coplanar. Aperture returns
+# are real surfaces that terminate at the recessed screen and dark ticket cavity.
+Y=YFRONT
+regions=[]
+def surface(name, shape, mat, yy=Y, uvfn=None):
+    if shape.is_empty:return
+    if uvfn is None: uvfn=lambda x,z:((x+W/2)/W,(z-Z0)/H)
+    vv=[];ff=[];uv=[]
+    geoms=list(shape.geoms) if shape.geom_type=='MultiPolygon' else [shape]
+    for g in geoms:
+        for t in constrained_delaunay_triangles(g).geoms:
+            pts=list(t.exterior.coords)[:3]; i=len(vv)
+            if t.area<1e-13:continue
+            if not t.exterior.is_ccw:pts.reverse()
+            vv.extend((x,yy,z) for x,z in pts);uv.extend(uvfn(x,z) for x,z in pts);ff.append((i,i+1,i+2))
+    if ff:mesh_with_material(vv,ff,uv,mat,name)
+    if abs(yy-Y)<1e-8:regions.append((name,shape))
+def quad(name,pts,mat,desired):
+    pts=np.array(pts,float); n=np.cross(pts[1]-pts[0],pts[2]-pts[0])
+    uv=[[0,0],[1,0],[1,1],[0,1]]
+    if np.dot(n,desired)<0:pts=pts[::-1];uv=uv[::-1]
+    return mesh_with_material(pts,[[0,1,2],[0,2,3]],uv,mat,name)
+def circle(x,z,r):return Point(x,z).buffer(r,quad_segs=24)
+def rect(x0,z0,x1,z1):return polybox(x0,z0,x1,z1)
+def ring_coords(w,d,r,cy=0):
+    out=[]
+    for x,y,a in [(w/2-r,d/2-r,0),(-w/2+r,d/2-r,90),(-w/2+r,-d/2+r,180),(w/2-r,-d/2+r,270)]:
+        for j in range(9):
+            angle=math.radians(a+j*90/8);out.append((x+r*math.cos(angle),y+r*math.sin(angle)+cy))
+    return out
 
-# CONTOURED ALUMINIUM PANEL with physically open LCD and ticket discharge apertures
+def cabinet(name,w,d,z0,z1,r,mat,topmat=None,cy=0,openfront=False):
+    ring=ring_coords(w,d,r,cy); v=[]; f=[]; uv=[]
+    for i,(x,y) in enumerate(ring):
+        x1,y1=ring[(i+1)%len(ring)]
+        if openfront and abs(y-(cy-d/2))<1e-7 and abs(y1-(cy-d/2))<1e-7:continue
+        k=len(v);v.extend([(x,y,z0),(x1,y1,z0),(x1,y1,z1),(x,y,z1)])
+        # Use world-projected UVs across the side, rather than squeezing an entire map onto each curved strip.
+        use_x=abs(x1-x)>=abs(y1-y)
+        def u(xx,yy):return (xx+w/2)/w if use_x else (yy-cy+d/2)/d
+        uv.extend([(u(x,y),0),(u(x1,y1),0),(u(x1,y1),1),(u(x,y),1)]);f.extend([(k,k+1,k+2),(k,k+2,k+3)])
+    mesh_with_material(v,f,uv,mat,name+'_sides')
+    for side,z,m in [('top',z1,topmat or mat),('bottom',z0,mat)]:
+        vv=[(0,cy,z)]+[(x,y,z) for x,y in ring]; uu=[((x+w/2)/w,(y-cy+d/2)/d) for x,y,_ in vv];ff=[]
+        for i in range(len(ring)):
+            tri=(0,i+1,(i+1)%len(ring)+1);ff.append(tri if side=='top' else tri[::-1])
+        mesh_with_material(vv,ff,uu,m,name+'_'+side)
+    return ring
+
+r=.015
+cabinet('C01_green_cabinet',W,D,Z0,TOP,r,GREEN_SIDE,ROOF,openfront=True)
+front=rect(-W/2+r,Z0,W/2-r,TOP)
+# True U-shaped aluminium fascia. Smooth curve with no duplicate endpoints.
 pw=.303
 outer=[(-pw,TOP-.043),(pw,TOP-.043),(pw,.859)]
-for xv in np.linspace(pw-.0002,-pw+.0002,66):
-  zv=.860-.264*math.sqrt(max(0,1-(xv/pw)**2))
-  outer.append((float(xv),float(zv)))
-outer.append((-pw,TOP-.043))
-# screen well and slot cutouts, both actually punched through metal geometry
-screen_rect=(-.224,.174,1.073,1.344)
-slot_rect=(-.192,.144,.686,.736)
-def rect_loop(r):
- a,b,c,d=r
- return [(a,c),(b,c),(b,d),(a,d)]
-holes=[rect_loop(screen_rect),rect_loop(slot_rect)]
-face_y=YFRONT-.003
-poly_plate('F01_formed_anodized_aluminium_curved_face',outer,holes,face_y,.002,FACE)
-# inner black rubber gasket behind screen, forms deep dark aperture
-ring_rect('F02_screen_anti_vandal_rubber_gasket',-.224,.174,1.073,1.344,.011,face_y+.010,.017,MATTE)
-# realistic bevel-shaped aperture lip with brighter aluminum trim
-poly_plate('F03_machined_screen_bezel', [(-.229,1.077),(.179,1.077),(.179,1.341),(-.229,1.341)], [rect_loop((-.221,.171,1.085,1.333))], face_y-.0016,.0013,BRIGHT)
-ring_rect('F04_screen_inner_wall',-.195,.147,1.108,1.312,.015,face_y+.031,.026,SCREEN_FRAME)
-# display glass deeper than outer aluminium; very slightly pitched; 2 triangle glass surface
-plane('F05_recessed_worn_LCD_glass',[
- (-.178,face_y+.067,1.110),(.128,face_y+.067,1.110),(.128,face_y+.083,1.297),(-.178,face_y+.083,1.297)],LCD)
-# right-side blank stainless section behind screen bezel
-box_obj('F06_keypad_silver_sidepanel',(.151,face_y+.044,1.217),(.050,.022,.196),FACE)
-# coin aperture ring to the right of LCD, key-slot inside
-ring_disc('P01_coin_insertion_satin_chrome_ring',.255,face_y-.009,1.242,.025,.015,.005,BRIGHT)
-disc('P02_coin_slot_dark_inset',.255,face_y-.007,1.242,.014,.002,HOLE)
-box_obj('P03_vertical_coin_slot_cut',(.255,face_y-.011,1.242),(.003,.002,.021),GUNMETAL)
-# FLUSH TICKET EXIT V2 — single continuous surround and recessed dark opening.
-# V1 had overlapping rectangular prisms, a 20mm-protruding lip and 17 floating
-# ribs. That created hard black strips, sparkling reflections, and apparent
-# surface flicker. All flush front metal now has separate >1mm depth clearance.
-poly_plate('T01_ticket_exit_unified_flush_bezel',
-    [(-.199,.679),(.151,.679),(.151,.743),(-.199,.743)],
-    [rect_loop((-.192,.144,.686,.736))],
-    face_y-.0015,.0011,BRIGHT)
-# Uniform dark cavity, recessed 8mm; black is not a reflective green surface.
-plane('T02_ticket_exit_dark_recess',
-    [(-.190,face_y+.008,.688),(.142,face_y+.008,.688),(.142,face_y+.008,.734),(-.190,face_y+.008,.734)],HOLE)
-# Very thin horizontal inner guide, BEHIND the facade and clear of the cavity.
-box_obj('T03_flush_delivery_guide',(-.024,face_y+.005,.692),(.323,.002,.0025),GUNMETAL)
-# pale worn circular circle left button and right lower button
-ring_disc('P04_contactless_white_trim',-.277,face_y-.0017,.712,.032,.026,.0017,GUNMETAL)
-disc('P05_contactless_aged_plastic',-.277,face_y-.0021,.712,.025,.002,BUTTON)
-disc('P06_lower_right_pale_push_button',.273,face_y-.002,.674,.021,.0025,WHITE)
-disc('P07_center_scuffed_round_pictogram',-.006,face_y-.0018,.855,.029,.0018,BUTTON)
-# Below main panel, tiny badge and mirrored fastening screws
-for i,x in enumerate([-.347,.347]):
- for k,z in enumerate([.505,.974]):
-  disc('F07_outer_cabinet_fastener_%d_%d'%(i,k),x,YFRONT-.004,z,.0038,.0025,BRIGHT,20)
-# Diagram on front-facing part of left side; aluminum screw-secured map tray
-side_x=-W/2-.002
-mapy0,mapy1=-.221,.125
-mapz0,mapz1=.663,1.355
-box_obj('M01_left_side_map_mount_plate',(side_x-.004,(mapy0+mapy1)/2,(mapz0+mapz1)/2),(.008,mapy1-mapy0+.018,mapz1-mapz0+.018),BRIGHT)
-plane('M02_illustrative_Basel_network_sheet',[(side_x-.010,mapy1,mapz0),(side_x-.010,mapy0,mapz0),(side_x-.010,mapy0,mapz1),(side_x-.010,mapy1,mapz1)],MAP,uv=[[0,0],[1,0],[1,1],[0,1]])
-# map border rivets point along X, not front direction
-for iy,yy in enumerate([mapy0+.011,mapy1-.011]):
- for iz,zz in enumerate([mapz0+.014,mapz1-.014]):
-  mesh=disc('M03_map_corner_screw_%d_%d'%(iy,iz),0,0,0,.0045,.003,BRIGHT,16)
-  # rotate the originally Y-facing fastener 90 degrees to face left side
-  R=trimesh.transformations.rotation_matrix(math.pi/2,[0,0,1])
-  mesh.apply_translation([0,0,0])
-  # transform centered at disc origin by re-creating vertices relative to origin
-  mesh.apply_transform(trimesh.transformations.translation_matrix([-0,-0,-0]))
-  # disc object already in scene (mutable), safe to update
-  mesh.apply_transform(R)
-  mesh.apply_translation([side_x-.012,yy,zz])
-# rear lock, vertical access line; no imaginary display or branding
-box_obj('R01_back_door_top_seam',(0,D/2+.002,TOP-.11),(W-.065,.002,.002),DARK)
-disc('R02_rear_round_lock',.283,D/2+.004,.991,.011,.003,BRIGHT)
-# a thin front case rim, so the faceplate doesn't look like a sticker
-box_obj('F08_left_vertical_green_case_hem',(-W/2+.032,YFRONT-.006,(Z0+TOP)/2),(.004,.005,H-.025),GREEN)
-box_obj('F09_right_vertical_green_case_hem',(W/2-.033,YFRONT-.006,(Z0+TOP)/2),(.004,.005,H-.025),GREEN)
-
+for angle in np.linspace(0,math.pi,129)[1:]:
+    outer.append((pw*math.cos(angle),.859-.264*math.sin(angle)))
+face=Polygon(outer)
+screen_outer=rect(-.232,1.064,.182,1.351)
+screen_inner=rect(-.220,1.077,.170,1.338)
+slot_outer=rect(-.199,.684,.151,.744)
+slot_inner=rect(-.190,.692,.142,.736)
+coin=circle(.255,1.242,.022);coin_inner=circle(.255,1.242,.013)
+coin_slit=rect(.2535,1.232,.2565,1.252)
+left=circle(-.277,.712,.031);left_inner=circle(-.277,.712,.026)
+right=circle(.273,.674,.020);center=circle(-.006,.855,.027)
+occupied=unary_union([screen_outer,slot_outer,coin,left,right,center])
+surface('C00_green_front_planar',front.difference(face.union(occupied)),GREEN)
+surface('F01_aluminium_fascia_planar',face.difference(occupied),FACE)
+surface('F03_screen_bezel_inlay',screen_outer.difference(screen_inner),DARK)
+surface('T01_ticket_bezel_inlay',slot_outer.difference(slot_inner),GUNMETAL)
+surface('P01_coin_chrome_inlay',coin.difference(coin_inner),BRIGHT)
+surface('P02_coin_dark_inlay',coin_inner.difference(coin_slit),HOLE)
+surface('P03_coin_slit_inlay',coin_slit,GUNMETAL)
+surface('P04_contactless_trim_inlay',left.difference(left_inner),GUNMETAL)
+decal=Image.new('RGB',(256,256),(194,204,187));dd=ImageDraw.Draw(decal,'RGBA')
+dd.rounded_rectangle((39,47,217,80),radius=6,fill=(86,102,94,190));dd.text((55,47),'Karte / Card',font=ImageFont.truetype(BOLD,17),fill=(220,225,209,255))
+for rad in (20,35,50):dd.arc((128-rad,135-rad,128+rad,135+rad),-52,52,fill=(79,99,89,205),width=4)
+dd.text((85,194),'TICKETS',font=ImageFont.truetype(FONT,14),fill=(100,116,107,220))
+CONTACT_MARK=pbr('Illustrative_contactless_print',maps=(decal,Image.new('RGB',(2,2),(255,190,0)),Image.new('RGB',(2,2),(128,128,255))))
+surface('P05_contactless_mark_inlay',left_inner,CONTACT_MARK,uvfn=lambda x,z:((x+.277+.026)/.052,(z-.712+.026)/.052))
+surface('P06_right_mark_inlay',right,WHITE)
+surface('P07_center_mark_inlay',center,BUTTON)
+# Screen recess: a sloped LCD in the left, blank steel on the right and a deeper hood.
+x0,z0,x1,z1=screen_inner.bounds
+q0=(x0,Y,z0);q1=(x1,Y,z0);q2=(x1,Y,z1);q3=(x0,Y,z1)
+a0=(x0,Y+.039,z0);a1=(x1,Y+.039,z0);a2=(x1,Y+.091,z1-.073);a3=(x0,Y+.091,z1-.073)
+quad('F04_screen_bottom_return',[q0,q1,a1,a0],DARK,(0,-1,1))
+quad('F04_screen_top_hood',[q3,a3,a2,q2],DARK,(0,-1,-1))
+quad('F04_screen_left_return',[q0,a0,a3,q3],DARK,(1,-1,0))
+quad('F04_screen_right_return',[q1,q2,a2,a1],DARK,(-1,-1,0))
+def screenpoint(x,t):return (x,Y+.039+t*.052,z0+t*(z1-.073-z0))
+# rear panel is tiled, no intersecting surface behind glass
+xs=[x0,x0+.013,.081,.094,x1]; ts=[0,.045,.955,1]
+for i in range(len(xs)-1):
+    for j in range(len(ts)-1):
+        mat=LCD if (i,j)==(1,1) else SCREEN_BLANK if i>=3 else SCREEN_FRAME
+        quad('F05_LCD_glass' if (i,j)==(1,1) else f'F06_screen_rear_tile_{i}_{j}',[screenpoint(xs[i],ts[j]),screenpoint(xs[i+1],ts[j]),screenpoint(xs[i+1],ts[j+1]),screenpoint(xs[i],ts[j+1])],mat,(0,-1,0))
+# Ticket recess: one enclosed dark pocket and one subtle lower satin return.
+x0,z0,x1,z1=slot_inner.bounds
+b0=(x0,Y,z0);b1=(x1,Y,z0);b2=(x1,Y,z1);b3=(x0,Y,z1)
+c0=(x0,Y+.018,z0);c1=(x1,Y+.018,z0);c2=(x1,Y+.018,z1);c3=(x0,Y+.018,z1)
+quad('T02_ticket_dark_back',[c0,c1,c2,c3],HOLE,(0,-1,0))
+quad('T03_ticket_bottom_return',[b0,b1,c1,c0],DARK,(0,0,1))
+quad('T04_ticket_upper_return',[b3,c3,c2,b2],HOLE,(0,0,-1))
+quad('T05_ticket_left_return',[b0,c0,c3,b3],HOLE,(1,0,0))
+quad('T06_ticket_right_return',[b1,b2,c2,c1],HOLE,(-1,0,0))
+# Pedestal: actual flat continuous surface, no toe panel or stacked trim.
+cabinet('B01_stainless_plinth',.602,.352,.012,BASE_H,.004,PED_SIDE,cy=.012,openfront=True)
+quad('B02_plinth_planar_front',[(-.297,-.164,.012),(.297,-.164,.012),(.297,-.164,BASE_H),(-.297,-.164,BASE_H)],PED,(0,-1,0))
+box_obj('B05_plinth_floor_flange',(0,.012,.006),(.61,.37,.012),PED)
+# Side map assembly: thin printed panel on separate side only; no front decal geometry.
+side_x=-W/2
+mapy0,mapy1=-.210,.140;mapz0,mapz1=.662,1.355
+box_obj('M01_side_map_mount',(side_x-.002,(mapy0+mapy1)/2,(mapz0+mapz1)/2),(.004,mapy1-mapy0+.012,mapz1-mapz0+.012),BRIGHT)
+quad('M02_side_map_print',[(side_x-.0045,mapy1,mapz0),(side_x-.0045,mapy0,mapz0),(side_x-.0045,mapy0,mapz1),(side_x-.0045,mapy1,mapz1)],MAP,(-1,0,0))
+# Roof-mounted black fitting is visible in the user's top-down reference.
+cap=trimesh.creation.cylinder(radius=.038,height=.024,sections=48)
+cap.apply_translation([0,.006,TOP+.012]);cap.visual=TextureVisuals(uv=np.zeros((len(cap.vertices),2)),material=MATTE)
+sc.add_geometry(cap,node_name='C02_roof_black_fitting',geom_name='C02_roof_black_fitting')
+components.append({'name':'C02_roof_black_fitting','vertices':len(cap.vertices),'triangles':len(cap.faces),'material':MATTE.name})
+# Quantitative planar partition QA. True surface area vs union is checked across all material regions.
+from itertools import combinations
+area_overlap=max((a.intersection(b).area for (_,a),(_,b) in combinations(regions,2)),default=0)
+union=unary_union([g for _,g in regions]); expected=front.difference(screen_inner.union(slot_inner))
+coverage_error=union.symmetric_difference(expected).area
+assert area_overlap<1e-12 and coverage_error<1e-12,(area_overlap,coverage_error)
 # export with meaningful component names and real-world scale
 out_glb=ROOT/'BVB_legacy_ticket_machine_PBR.glb'
 sc.export(out_glb,file_type='glb')
@@ -437,15 +499,16 @@ except Exception as e:
 
 bounds=np.array(sc.bounds); size=bounds[1]-bounds[0]
 report={
- 'model':'BVB Basel legacy outdoor ticket machine v2 flat-front repair; reference-led, non-certified reconstruction',
+ 'model':'BVB Basel legacy outdoor ticket machine V3 planar partition; reference-led, non-certified reconstruction',
  'units':'metres','orientation':{'front':'-Y','height':'+Z','width':'+X'},
  'estimated_shell_dimensions_m':{'width':W,'depth':D,'height':H},
  'estimated_pedestal_height_m':BASE_H,
  'bounds_min_m':bounds[0].round(6).tolist(),'bounds_max_m':bounds[1].round(6).tolist(),'size_m':size.round(6).tolist(),
  'component_count':len(components),'total_triangles':sum(x['triangles'] for x in components),
  'texture_files':sorted(f.name for f in TEX.iterdir()),'parts':components,
- 'reference_notes':['3 supplied views: front left 3/4; upper left side; full frontal','No machine serial number or manufacturer dimension plate visible','Cartographic side graphic is illustrative, not a BVB official/functional map','Top black circular object in second photo omitted as an unconfirmed loose object'],
- 'geometry_fix':'Unified flush ticket bezel, removed overlapping ribs and 20mm lip, reduced faceplate and control offsets, and fixed protruding LCD trim',
+ 'reference_notes':['3 supplied views: front left 3/4; upper left side; full frontal','No machine serial number or manufacturer dimension plate visible','Cartographic side graphic is illustrative, not a BVB official/functional map','Top black circular fitting reconstructed from second photo; function and dimensions estimated'],
+ 'geometry_fix':'V3 planar material partition; no overlapping front geometry; true enclosed screen and ticket recesses',
+ 'front_partition_max_pairwise_overlap_m2':area_overlap, 'front_partition_coverage_error_m2':coverage_error,
  'qa_thresholds':{'target_triangle_count':'<25000','nonempty_materials':'true','no_missing_external_gltf_textures':'GLB self-contained'}
 }
 (ROOT/'qa_model_report.json').write_text(json.dumps(report,indent=2))

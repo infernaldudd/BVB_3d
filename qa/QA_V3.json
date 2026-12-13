@@ -1,0 +1,211 @@
+{
+  "revision": "V3",
+  "exports": {
+    "BVB_legacy_ticket_machine_PBR.glb": {
+      "components": 43,
+      "triangles": 1986,
+      "max_plane_error_m": 4.768371586472142e-09,
+      "front_triangle_overlap_m2": 8.658407324446671e-12,
+      "front_expected_area_m2": 0.700602,
+      "front_union_area_m2": 0.7006019561025152,
+      "coverage_error_m2": 4.389748475830402e-08,
+      "sha256": "f24836d6832fe4c9f6ce915d8c3f6e2c20524b6d6ed1675032cac33bab9e3028",
+      "bytes": 19005732,
+      "front_regions": {
+        "C00_green_front_planar": {
+          "triangles": 299,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "F01_aluminium_fascia_planar": {
+          "triangles": 357,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "F03_screen_bezel_inlay": {
+          "triangles": 8,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "T01_ticket_bezel_inlay": {
+          "triangles": 8,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "P01_coin_chrome_inlay": {
+          "triangles": 192,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "P02_coin_dark_inlay": {
+          "triangles": 100,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "P03_coin_slit_inlay": {
+          "triangles": 2,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "P04_contactless_trim_inlay": {
+          "triangles": 192,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "P05_contactless_mark_inlay": {
+          "triangles": 94,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "P06_right_mark_inlay": {
+          "triangles": 94,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "P07_center_mark_inlay": {
+          "triangles": 94,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        }
+      }
+    },
+    "BVB_V3_game.glb": {
+      "components": 43,
+      "triangles": 1986,
+      "max_plane_error_m": 4.768371586472142e-09,
+      "front_triangle_overlap_m2": 8.658407324446671e-12,
+      "front_expected_area_m2": 0.700602,
+      "front_union_area_m2": 0.7006019561025152,
+      "coverage_error_m2": 4.389748475830402e-08,
+      "sha256": "d99d4cda18eb2795eccabc7fe354c0f9f9dfdb34e6d69d6b867118aacb846eab",
+      "bytes": 3091240,
+      "front_regions": {
+        "C00_green_front_planar": {
+          "triangles": 299,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "F01_aluminium_fascia_planar": {
+          "triangles": 357,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "F03_screen_bezel_inlay": {
+          "triangles": 8,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "T01_ticket_bezel_inlay": {
+          "triangles": 8,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "P01_coin_chrome_inlay": {
+          "triangles": 192,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "P02_coin_dark_inlay": {
+          "triangles": 100,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "P03_coin_slit_inlay": {
+          "triangles": 2,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "P04_contactless_trim_inlay": {
+          "triangles": 192,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "P05_contactless_mark_inlay": {
+          "triangles": 94,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "P06_right_mark_inlay": {
+          "triangles": 94,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "P07_center_mark_inlay": {
+          "triangles": 94,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        }
+      }
+    },
+    "BVB_V3_compact.glb": {
+      "components": 43,
+      "triangles": 1986,
+      "max_plane_error_m": 4.768371586472142e-09,
+      "front_triangle_overlap_m2": 8.658407324446671e-12,
+      "front_expected_area_m2": 0.700602,
+      "front_union_area_m2": 0.7006019561025152,
+      "coverage_error_m2": 4.389748475830402e-08,
+      "sha256": "996db75a5438e5a2efaeb1089bc604da0921be2808b2dbb1f17fa903eaffa4c7",
+      "bytes": 1694784,
+      "front_regions": {
+        "C00_green_front_planar": {
+          "triangles": 299,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "F01_aluminium_fascia_planar": {
+          "triangles": 357,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "F03_screen_bezel_inlay": {
+          "triangles": 8,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "T01_ticket_bezel_inlay": {
+          "triangles": 8,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "P01_coin_chrome_inlay": {
+          "triangles": 192,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "P02_coin_dark_inlay": {
+          "triangles": 100,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "P03_coin_slit_inlay": {
+          "triangles": 2,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "P04_contactless_trim_inlay": {
+          "triangles": 192,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "P05_contactless_mark_inlay": {
+          "triangles": 94,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "P06_right_mark_inlay": {
+          "triangles": 94,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        },
+        "P07_center_mark_inlay": {
+          "triangles": 94,
+          "max_plane_error_m": 4.768371586472142e-09,
+          "internal_overlap_m2": 0
+        }
+      }
+    }
+  },
+  "visual_review": "Neutral diffuse textured VTK previews inspected front and three-quarter; fixed clipped heading and repeated side decals. Not Cycles/PBR or target-engine tested.",
+  "note": "Measured plane is source Z-up -Y front. Model is an estimate based on photographs."
+}

@@ -1,4 +1,4 @@
-numpy>=1.24
-Pillow>=10
-shapely>=2
-trimesh>=4
+numpy
+Pillow
+trimesh>=4.11
+shapely>=2.1

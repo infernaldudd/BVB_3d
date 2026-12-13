@@ -1,56 +1,29 @@
-# BVB Basel – Legacy Ticket Machine 3D Asset
+# BVB Basel — legacy ticket machine and transit assets
 
-Reference-led reconstruction based on three supplied photographs of a green BVB outdoor ticket machine in Basel, Switzerland.
+## Ticket machine — V3 flat-front rebuild
 
-## Download the real 3D model
+**[Download current game GLB](assets/BVB_legacy_ticket_machine_PBR.glb)** (3.09 MB, embedded PBR maps up to 512 px) or **[compact GLB](assets/BVB_legacy_ticket_machine_compact_PBR.glb)** (1.69 MB, maps up to 384 px). Both are V3 with 43 meshes and 1,986 triangles. The full-resolution model and individual regenerated maps can be rebuilt from source.
 
-**[BVB_legacy_ticket_machine_PBR.glb](assets/BVB_legacy_ticket_machine_PBR.glb)** — **flat-front V2**, optimized **2.88 MB GLB**, **51 mesh components** and **3,598 triangles**. Embedded PBR metallic-roughness, base-color and normal textures. The green steel case, U-shaped aluminium face, recessed LCD and ticket outlet are all geometry, not a 2D image.
+The front cabinet, curved aluminium fascia, trim and controls now share one planar, non-overlapping surface. The screen and ticket outlet are true recessed cavities. No stacked bezels, floating circular labels or ribs.
 
-The full-resolution 17 MB GLB, OBJ/MTL and individual texture maps are included in the ChatGPT **Flat Fix V2** ZIP rather than duplicated in the GitHub repository. For the exact repair and checks, read [FLAT_FRONT_FIX.md](docs/FLAT_FRONT_FIX.md) and [QA_FLAT_FIX.json](qa/QA_FLAT_FIX.json).
+- [V3 repair and technical handoff](docs/PLANAR_FRONT_V3.md)
+- [V3 quantitative re-import QA](qa/QA_V3.json)
+- [V3 three-quarter preview](previews/V3_three_quarter.png) and [ticket slot detail](previews/V3_slot_detail.png)
+- [Original photographic references](references/)
+- [V1 technical handoff](docs/HANDOFF.md) and [V2 repair notes](docs/FLAT_FRONT_FIX.md) (historical only)
+- [Historical V1 OBJ and textures](assets/obj/) — **not V3**; regenerate the current OBJ from source if needed.
 
-## Rebuild high-resolution asset + texture maps
+### Rebuild full-resolution GLB, OBJ and textures
 
-Run from `source/` on Linux or WSL (DejaVu font paths are Linux-style):
+From the repository root on Linux or WSL (DejaVu font paths are Linux-style):
 
 ```bash
 python -m pip install -r source/requirements.txt
 python source/build_bvb_ticket_machine.py
 ```
 
-This creates a full-resolution GLB, OBJ + MTL, regenerated texture files, and a quantitative QA report under `source/`.
+Source uses Shapely 2.1+ constrained triangulation. Outputs go to source/. Units are metres, +Z up and -Y front in the source coordinate system; import the GLB with the importer's normal axis conversion. Estimate: ~0.795 × 0.49 × 1.552 m including roof fitting. No manufacturer dimensions or official map were available. Static prop, not an interactive ticket machine. Neutral diffuse review only; final engine shading has not been validated.
 
-## Import into Unreal Engine or Blender
+## Additional assets
 
-The model is in **metres**, with +Z up, -Y forward/front and -X the side-map face. Estimated total envelope is about 0.81 × 0.53 × 1.53 m (including small hardware projections), with main painted shell ≈0.79 × 0.49 × 1.075 m on a ≈0.453 m plinth.
-
-Import the **GLB** to preserve PBR maps. Generate game-specific LODs and collision separately.
-
-## Visual critique and fixes
-
-Initial visual defects corrected in V1:
-
-- Green cabinet originally occluded the LCD and ticket opening → actual opening geometry cut into front.
-- Left transit map was mirrored/backface-invisible → corrected mesh winding/UVs.
-- Roof had intersecting coplanar triangles → eliminated z-fighting.
-- Aluminium faceplate text mapped upside down → corrected vertical UVs.
-- Direct unlit-metal previews were misleading → reviewed in neutral diffuse lighting while keeping PBR maps in the export.
-
-**Limits:** dimensions are estimated from photographs, not scanned or manufacturer verified. The side network map is newly generated and illustrative, *not* an official BVB timetable. This is a static game asset with no functional ticket sale logic.
-## Complete handoff and additional exports
-
-- **[Technical handoff / next-steps and critical QA](docs/HANDOFF.md)** — reference observations, proportions, materials, corrections, remaining limitations and acceptance gates.
-- **[QA model report](qa/qa_model_report.json)** — recorded dimensions, mesh counts, triangle counts, part names and material associations.
-- **[Full OBJ interchange export](assets/obj/BVB_legacy_ticket_machine.obj)** with [MTL](assets/obj/material.mtl) and the 7 diffuse images in [assets/obj/](assets/obj/). For richer PBR materials, prefer GLB.
-- **[Compact GLB variant](assets/BVB_legacy_ticket_machine_compact_PBR.glb)** — 1.38 MB, 384 px max embedded textures; same geometry (76 meshes, 3,868 triangles). Lower texture resolution only, not a geometric LOD.
-
-The original full-resolution authored ZIP stays available in the originating ChatGPT conversation; the generator can regenerate all full-size textures and exports locally.
-
-## Flat-front V2 — Oct 28, 2026
-
-- Replaced intersecting ticket-trim prisms with one unified planar bezel.
-- Eliminated 17 overlapping feeder ribs and a 20 mm front-projecting metal lip.
-- Recessed the dark ticket cavity by 8 mm; bezel now projects 1.5 mm from the face.
-- Flattened the screen bezel, buttons and pedestal seams.
-- Re-imported and checked the optimized GLB: 51 named meshes, 3,598 triangles; no front-cabinet or fascia triangles obstruct the LCD or ticket slot. See [quantitative QA](qa/QA_FLAT_FIX.json).
-
-**Verification limits:** numeric aperture and overlap checks pass, but inspect reflections and depth artifacts in Unreal Engine or Blender under your chosen materials and lighting setup.
+[VNW Rheinliner R7](assets/VNW_Rheinliner_R7/) — see its own README, exports and QA.
